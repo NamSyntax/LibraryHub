@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Loanleaf</title>
+    <link rel="icon" href="/mark.svg">
+    <link rel="stylesheet" href="/desk.css">
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to workspace</a>
+    <header>
+      <div class="wrap top">
+        <div class="brand"><img width="36" height="36" alt="" src="/mark.svg">Loanleaf</div>
+        <nav aria-label="Library">
+          <button type="button" data-act="view" data-key="Desk">Desk</button>
+          <button type="button" data-act="view" data-key="Catalog">Catalog</button>
+          <button type="button" data-act="view" data-key="Readers">Readers</button>
+          <button type="button" data-act="view" data-key="Loans">Loans</button>
+        </nav>
+        <span id="local"></span>
+        <button type="button" data-act="help" class="help" aria-label="Help and shortcuts">
+          ?
+        </button>
+      </div>
+    </header>
+    <main id="main" class="wrap" tabindex="-1">
+      <div class="mast">
+        <div>
+          <p class="eyebrow" id="today"></p>
+          <h1>Circulation desk</h1>
+        </div>
+        <svg viewBox="0 0 320 96" class="still" aria-hidden="true">
+          <title>A reading lamp, books and a sprig of leaves</title>
+          <path d="M1 92h318" stroke="#b0b8a8" />
+          <circle fill="#f5d399" cx="146" cy="29" r="12" />
+          <path d="M204 88l-9-70-43-3" stroke-width="5" fill="none" stroke="#154937" />
+          <path d="M124 35q9-34 29-29t14 41zM176 92q3-10 24-10t25 10" fill="#cd5928" />
+          <path d="M124 35l43 12" stroke="#762c12" stroke-width="3" />
+          <circle cx="195" cy="18" r="5" fill="#cf693f" />
+          <path d="M118 37L79 91H183L165 48" fill="#f7e0a8" opacity=".65" />
+          <path fill="#215745" d="M55 74h105v18H55q-14-9 0-18" />
+          <path d="M158 77H60q-10 6 0 12h98" fill="#fbf0cd" />
+          <path d="M64 82h94m-46 4h46" stroke="#bdaf89" />
+          <path d="M82 79v16l5-4 5 4V79" fill="#bf502a" />
+          <path fill="#d59246" d="M63 61h83q10 6 0 13H63" />
+          <path d="M66 64h76q8 4 0 7H66" fill="#fff4d4" />
+          <path d="M59 61h72V48H59q-10 7 0 13" fill="#6e8e73" />
+          <path d="M61 58h68v-7H61q-5 4 0 7" fill="#f4efce" />
+          <g fill="none" stroke="#28583f" stroke-width="2">
+            <path d="M263 64q-4-32-29-44m30 43q-3-34 9-48M264 64q7-25 32-30" />
+          </g>
+          <path
+            d="M254 41q-18-2-25-23 23 4 25 23m11-4q-5-24 16-33-1 20-16 33m12 7q3-16 28-15-8 17-28 15"
+            fill="#3f7254"
+          />
+          <path d="M259 56q-18 1-27-13 23-1 27 13m8-2q14-11 29-3-14 8-29 3" fill="#7ea06c" />
+          <path d="M244 59h40l-6 32h-28Z" fill="#b64e28" />
+          <path d="M243 58h42v6h-42z" fill="#df7647" />
+          <path d="M253 68l3 18m4-18 1 18m6-18-1 18m8-18-3 18" stroke="#f5bc82" stroke-width="2" />
+        </svg>
+      </div>
+      <div id="notice" role="status"></div>
+      <div id="error" role="alert"></div>
+      <div id="workspace">
+        <p>Opening the desk…</p>
+        <noscript>Enable JavaScript to use Loanleaf.</noscript>
+      </div>
+    </main>
+    <dialog aria-labelledby="dialog-title">
+      <div id="content"></div>
+      <div id="feedback" role="alert"></div>
+    </dialog>
+  </body>
+</html>
