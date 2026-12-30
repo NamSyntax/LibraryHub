@@ -38,7 +38,7 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
             return Err("Demo uses memory only. Omit --db.".into());
         }
         return server::serve(
-            store::demo(chrono::Local::now().date_naive())?,
+            store::demo(jiff::ZonedDateTime::now().date())?,
             true,
             args.port,
         )

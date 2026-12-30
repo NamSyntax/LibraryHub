@@ -7,7 +7,7 @@ use axum::{
     response::{Html, IntoResponse, Response},
     routing::{get, post},
 };
-use chrono::Local;
+use jiff::ZonedDateTime;
 use rusqlite::Connection;
 use serde_json::json;
 use std::sync::{Arc, Mutex};
@@ -77,7 +77,7 @@ async fn load(State(s): State<Shared>) -> store::Result<Json<store::Snapshot>> {
             .conn
             .lock()
             .map_err(|_| std::io::Error::other("Restart the desk"))?;
-        store::snapshot(&mut c, Local::now().date_naive(), s.demo)
+        store::snapshot(&mut c, ZonedDateTime::now().date(), s.demo)
     })
     .await
 }
@@ -90,7 +90,7 @@ async fn save(
             .conn
             .lock()
             .map_err(|_| std::io::Error::other("Restart the desk"))?;
-        store::apply(&mut c, req, Local::now().date_naive())
+        store::apply(&mut c, req, ZonedDateTime::now().date())
     })
     .await?;
     Ok(StatusCode::NO_CONTENT)
@@ -141,6 +141,24 @@ pub async fn serve(c: Connection, demo: bool, port: u16) -> Result<(), Box<dyn s
                 (
                     [("content-type", "image/svg+xml")],
                     include_str!("../web/mark.svg"),
+                )
+            }),
+        )
+        .route(
+            "/api.js",
+            get(async || {
+                (
+                    [("content-type", "text/javascript; charset=utf-8")],
+                    include_str!("../web/api.js"),
+                )
+            }),
+        )
+        .route(
+            "/catalog.js",
+            get(async || {
+                (
+                    [("content-type", "text/javascript; charset=utf-8")],
+                    include_str!("../web/catalog.js"),
                 )
             }),
         )

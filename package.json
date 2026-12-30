@@ -1,0 +1,15 @@
+{
+  "name": "loanleaf-checks",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "biome check web tests/*.mjs package.json",
+    "format": "biome check --write web tests/*.mjs package.json",
+    "test": "node --test tests/*.mjs"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@biomejs/biome": "2.6.12",
+    "playwright": "1.66.1"
+  }
+}

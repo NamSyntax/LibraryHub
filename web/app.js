@@ -1,3 +1,6 @@
+import { request } from "./api.js";
+import { copies, count, date, h, index, match, plus, suggestions } from "./catalog.js";
+
 const $ = (q) => document.querySelector(q);
 const dialog = $("dialog");
 const workspace = $("#workspace");
@@ -7,24 +10,8 @@ const sections = {
   Readers: "Readers",
   Loans: "Loans",
 };
-const h = (value) =>
-  String(value ?? "").replace(
-    /[&<>"']/g,
-    (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c],
-  );
-const date = (d, opts = { month: "short", day: "numeric" }) =>
-  new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", ...opts });
-const plus = (d, n) => new Date(Date.parse(d) + n * 86400000).toISOString().slice(0, 10);
-const count = (n, s, plural = `${s}s`) => `${n} ${n === 1 ? s : plural}`;
-const copies = (n) => count(n, "copy", "copies");
 const action = (a, key, label, cls = "", extra = "") =>
   `<button type="button" class="${cls}" data-act="${a}" data-key="${h(key)}" ${extra}>${label}</button>`;
-const fold = (s) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replaceAll("đ", "d");
-const match = (s, query) =>
-  fold(query)
-    .trim()
-    .split(/\s+/)
-    .every((t) => fold(s).includes(t));
 const heading = (title, body) =>
   `<div class="line"><h2 id="dialog-title">${h(title)}</h2>${action("close", "", "×", "close", 'aria-label="Close dialog"')}</div>${body}`;
 let db, books, readers, open, active, totals;
@@ -42,46 +29,13 @@ let busy = false,
   csv = "",
   choices = [],
   current = -1;
-function token() {
-  const key = "loanleaf-key";
-  if (/^#[0-9a-f]{64}$/.test(location.hash)) {
-    sessionStorage.setItem(key, location.hash.slice(1));
-    history.replaceState(null, "", "/");
-  }
-  return sessionStorage.getItem(key);
-}
-async function request(body, endpoint = "desk") {
-  const preview = endpoint === "preview";
-  let r;
-  try {
-    r = await fetch(`/api/${endpoint}`, {
-      headers: {
-        Authorization: `Bearer ${token()}`,
-        "Content-Type": preview ? "text/plain" : "application/json",
-      },
-      method: body === undefined ? "GET" : "POST",
-      body: preview ? body : JSON.stringify(body),
-      signal: AbortSignal.timeout(12000),
-    });
-  } catch {
-    throw new Error("Connection lost. Check the terminal, then reload to verify any changes.");
-  }
-  if (r.status === 403)
-    throw new Error("Open the full private link printed by the running Loanleaf process.");
-  if (!r.ok)
-    throw new Error(
-      (await r.json().catch(() => null))?.error ??
-        "Could not process this request. Check the input and try again.",
-    );
-  if (r.status !== 204) return r.json();
-}
 function announce(msg = "") {
   $("#notice").textContent = msg;
 }
 function fail(msg) {
   const target = $(dialog.open ? "#feedback" : "#error");
-  target.scrollIntoView({ block: "nearest" });
   target.innerHTML = `${h(msg)} ${action("reload", "", "Reload", "link")}`;
+  target.scrollIntoView({ block: "nearest" });
 }
 function focusScan() {
   ($("#scan") ?? $("#search"))?.focus();
@@ -100,14 +54,7 @@ function modal(html) {
 async function load() {
   const data = await request();
   db = data;
-  books = new Map(data.copies.map((b) => [b.code, b]));
-  readers = new Map(data.readers.map((r) => [r.card, r]));
-  open = data.loans
-    .filter((l) => !l.closed)
-    .sort((a, b) => a.due.localeCompare(b.due) || a.id - b.id);
-  active = new Map(open.map((l) => [l.code, l]));
-  totals = new Map();
-  for (const l of open) totals.set(l.card, (totals.get(l.card) ?? 0) + 1);
+  ({ books, readers, open, active, totals } = index(data));
   if (!readers.has(card)) card = "";
   outgoing = outgoing.filter((code) => books.has(code) && !active.has(code));
   incoming = incoming.filter((id) => open.some((l) => l.id === id));
@@ -257,25 +204,22 @@ function suggest() {
   const exact = term.toUpperCase();
   const options = picking ? db.readers : db.copies;
   const best = picking ? readers.get(exact) : books.get(exact);
-  const hits = best
-    ? [best]
-    : options.filter((b) => match(Object.values(b).join(" "), term)).slice(0, 8);
-  choices = hits.map((b) => {
-    const l = active.get(b.code);
-    const already = mode === "out" ? outgoing.includes(b.code) : incoming.includes(l?.id);
-    const reason = picking
-      ? ""
-      : already
-        ? "Already in stack"
-        : mode === "in"
-          ? !l
-            ? "On shelf"
-            : ""
-          : l
-            ? "On loan"
-            : "";
-    return { key: picking ? b.card : b.code, reason, html: picking ? reader(b) : book(b) };
-  });
+  const availability = (b) => {
+    if (picking) return "";
+    const loan = active.get(b.code);
+    if (mode === "out") {
+      if (outgoing.includes(b.code)) return "Already in stack";
+      return loan ? "On loan" : "";
+    }
+    if (!loan) return "On shelf";
+    return incoming.includes(loan.id) ? "Already in stack" : "";
+  };
+  const hits = best ? [best] : suggestions(options, term, availability);
+  choices = hits.map((b) => ({
+    key: picking ? b.card : b.code,
+    reason: availability(b),
+    html: picking ? reader(b) : book(b),
+  }));
   if (!choices.length) {
     $("#hint").textContent = picking
       ? "No reader found. Check the card or add a reader."
@@ -505,6 +449,7 @@ function remove(key) {
 function loan(id) {
   const l = open.find((l) => l.id === Number(id));
   const b = books.get(l.code);
+  // ISO calendar dates sort lexically, including across year boundaries.
   const next = plus([l.due, db.today].sort()[1], 14);
   const max = plus(db.today, 366);
   modal(
@@ -606,7 +551,7 @@ function help() {
       `<p>Scan a reader card, then each physical copy. A keyboard scanner should send Enter after the code. Choose a due date and check out.</p>
  <p>For mixed returns, switch to Check in. Scan the copies, verify the list and check in once. Print the slip to shelve them.</p>
  <p><kbd>/</kbd> Focus search · <kbd>↑</kbd> <kbd>↓</kbd> Choose · <kbd>Enter</kbd> Add · <kbd>Esc</kbd> Close</p>
- <p>Switching views keeps both stacks. Reloading discards unsaved scans.</p>
+ <p>Switching views keeps both stacks. Reload desk keeps valid scans. Closing this tab discards them.</p>
  <p>${db.demo ? "Demo data lives in memory until you stop this process." : "Back up your database from the terminal using the same --db path, if set."}</p>
  ${db.demo ? "" : "<pre>loanleaf backup desk-copy.sqlite3</pre>"}${action("reload", "", "Reload desk", "secondary")}`,
     ),
@@ -630,7 +575,8 @@ document.addEventListener("click", (e) => {
   if (!button || busy) return;
   const { act, key } = button.dataset;
   if (act === "reload") {
-    if (db && !dialog.open) {
+    if (db) {
+      dialog.close();
       const before = [...outgoing, ...incoming.map((id) => open.find((l) => l.id === id).code)];
       busy = true;
       workspace.inert = true;

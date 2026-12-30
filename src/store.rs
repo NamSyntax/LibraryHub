@@ -1,4 +1,4 @@
-use chrono::{Days, NaiveDate};
+use jiff::{ToSpan, civil::Date};
 use rusqlite::{Connection, OpenFlags, OptionalExtension, TransactionBehavior, params};
 use serde::{Deserialize, Serialize};
 use std::{fs, os::unix::fs::OpenOptionsExt, path::Path, time::Duration};
@@ -126,7 +126,7 @@ fn rows<T>(
 fn revision(c: &Connection) -> Result<String> {
     Ok(c.query_row("SELECT revision FROM state WHERE id=1", [], |r| r.get(0))?)
 }
-pub fn snapshot(c: &mut Connection, day: NaiveDate, demo: bool) -> Result<Snapshot> {
+pub fn snapshot(c: &mut Connection, day: Date, demo: bool) -> Result<Snapshot> {
     let tx = c.transaction()?;
     let s=Snapshot {
         revision: revision(&tx)?, today:day.to_string(), demo,
@@ -272,11 +272,11 @@ pub fn preview(csv: &str) -> Result<Vec<Copy>> {
     }
     Ok(values)
 }
-fn date(v: &str, today: NaiveDate) -> Result<NaiveDate> {
+fn date(v: &str, today: Date) -> Result<Date> {
     let d = v
-        .parse::<NaiveDate>()
+        .parse::<Date>()
         .map_err(|_| invalid("Choose a valid due date."))?;
-    if d < today || d > today + Days::new(366) || d.to_string() != v {
+    if d < today || d > today + 366.days() || d.to_string() != v {
         return Err(invalid(
             "Choose a due date from today through the next 366 days.",
         ));
@@ -290,7 +290,7 @@ fn stack(n: usize) -> Result<()> {
     Ok(())
 }
 
-pub fn apply(c: &mut Connection, req: Request, today: NaiveDate) -> Result<()> {
+pub fn apply(c: &mut Connection, req: Request, today: Date) -> Result<()> {
     let tx = c.transaction_with_behavior(TransactionBehavior::Immediate)?;
     if req.revision != revision(&tx)? {
         return Err(Error::Stale);
@@ -400,7 +400,7 @@ pub fn apply(c: &mut Connection, req: Request, today: NaiveDate) -> Result<()> {
     Ok(())
 }
 
-pub fn demo(day: NaiveDate) -> Result<Connection> {
+pub fn demo(day: Date) -> Result<Connection> {
     let c = Connection::open_in_memory()?;
     c.execute_batch("PRAGMA foreign_keys=ON;")?;
     c.execute_batch(include_str!("schema.sql"))?;
@@ -429,8 +429,8 @@ pub fn demo(day: NaiveDate) -> Result<Connection> {
             params![
                 code,
                 card,
-                (day - Days::new(10)).to_string(),
-                (day + chrono::Duration::days(offset)).to_string()
+                (day - 10.days()).to_string(),
+                (day + offset.days()).to_string()
             ],
         )?;
     }
